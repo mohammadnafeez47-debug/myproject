@@ -1,245 +1,313 @@
-import { useParams, useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
-
-import drRichard from "../assets/doctors/dr_richard.jpg";
-import drEmily from "../assets/doctors/dr_emily.jpg";
-import drSarah from "../assets/doctors/dr_sarah.jpg";
-import drChristopher from "../assets/doctors/dr_christopher.jpg";
-import drJennifer from "../assets/doctors/dr_jennifer.jpg";
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { doctorAPI, appointmentAPI, reviewAPI, paymentAPI } from '../services/api';
+import { displayRazorpay } from '../utils/razorpay';
 
 function DoctorProfile() {
-
   const { id } = useParams();
   const navigate = useNavigate();
-
-  const [dbDoctors, setDbDoctors] = useState([]);
   const [doctor, setDoctor] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [bookingData, setBookingData] = useState({
+    problem: '',
+    date: '',
+    time: ''
+  });
+  const [showBooking, setShowBooking] = useState(false);
+  const [booking, setBooking] = useState(false);
 
-  // 🔥 STATIC DOCTORS (UNCHANGED)
-  const staticDoctors = [
-    {
-      id: "1",
-      name: "Dr. Richard James",
-      specialty: "General Physician",
-      experience: "10+ Years Experience",
-      about: "Dr. Richard is a highly experienced general physician providing primary healthcare.",
-      image: drRichard,
-      fee: 400,
-      slots: ["10:00 AM", "11:30 AM", "2:00 PM"],
-    },
-    {
-      id: "2",
-      name: "Dr. Emily Larson",
-      specialty: "Gynecologist",
-      experience: "8+ Years Experience",
-      about: "Dr. Emily specializes in women's health and pregnancy care.",
-      image: drEmily,
-      fee: 500,
-      slots: ["9:30 AM", "12:00 PM", "4:00 PM"],
-    },
-    {
-      id: "3",
-      name: "Dr. Sarah Patel",
-      specialty: "Dermatologist",
-      experience: "7+ Years Experience",
-      about: "Dr. Sarah treats skin conditions with modern dermatology techniques.",
-      image: drSarah,
-      fee: 450,
-      slots: ["10:00 AM", "1:00 PM", "3:30 PM"],
-    },
-    {
-      id: "4",
-      name: "Dr. Christopher Lee",
-      specialty: "Pediatrician",
-      experience: "9+ Years Experience",
-      about: "Dr. Christopher focuses on child healthcare and development.",
-      image: drChristopher,
-      fee: 350,
-      slots: ["9:00 AM", "11:00 AM", "2:30 PM"],
-    },
-    {
-      id: "5",
-      name: "Dr. Jennifer Garcia",
-      specialty: "Neurologist",
-      experience: "11+ Years Experience",
-      about: "Dr. Jennifer treats neurological disorders with advanced care.",
-      image: drJennifer,
-      fee: 600,
-      slots: ["10:30 AM", "1:30 PM", "5:00 PM"],
-    },
-  ];
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const token = localStorage.getItem('token');
 
-  // 🔥 FETCH DB DOCTORS
   useEffect(() => {
-    fetch("http://localhost:5000/api/doctors")
-      .then(res => res.json())
-      .then(data => setDbDoctors(data));
-  }, []);
+    fetchDoctorDetails();
+    fetchReviews();
+  }, [id]);
 
-  // 🔥 FIND DOCTOR (STATIC + DB)
-  useEffect(() => {
-
-    // check static first
-    let found = staticDoctors.find(doc => doc.id === id);
-
-    // if not found → check DB
-    if (!found) {
-      const dbDoc = dbDoctors.find(doc => doc._id === id);
-
-      if (dbDoc) {
-        found = {
-          id: dbDoc._id,
-          name: dbDoc.name,
-          specialty: dbDoc.specialty,
-          experience: dbDoc.experience || "Experience not specified",
-          about: dbDoc.about || "No description available",
-          image: `http://localhost:5000${dbDoc.image}`,
-          fee: dbDoc.fee,
-          slots: ["10:00 AM", "1:00 PM", "4:00 PM"] // default slots
-        };
-      }
-    }
-
-    setDoctor(found);
-
-  }, [id, dbDoctors]);
-
-  // 🔥 FORM STATES
-  const [patientName, setPatientName] = useState("");
-  const [problem, setProblem] = useState("");
-  const [date, setDate] = useState("");
-  const [selectedSlot, setSelectedSlot] = useState("");
-  const [email, setEmail] = useState("");
-
-  if (!doctor) return <h2>Doctor Not Found</h2>;
-
-  // 🔥 BOOK APPOINTMENT
-  const handleBooking = async () => {
-
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-      alert("Please login first");
-      navigate("/login");
-      return;
-    }
-
-    if (!patientName || !problem || !date || !selectedSlot || !email) {
-      alert("Please fill all details");
-      return;
-    }
-
+  const fetchDoctorDetails = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/appointments/book", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          patientName,
-          doctorName: doctor.name,
-          problem,
-          date,
-          time: selectedSlot,
-          email
-        })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        alert(data.message);
-        return;
-      }
-
-      alert("Appointment Booked Successfully 🎉");
-
-      setPatientName("");
-      setProblem("");
-      setDate("");
-      setSelectedSlot("");
-      setEmail("");
-
+      const response = await doctorAPI.getById(id);
+      setDoctor(response.data.doctor);
     } catch (error) {
-      alert("Booking Failed");
+      console.error('Error:', error);
+      alert('Failed to load doctor details');
+    } finally {
+      setLoading(false);
     }
   };
 
-  return (
-    <div className="main-container">
+  const fetchReviews = async () => {
+    try {
+      const response = await reviewAPI.getDoctorReviews(id);
+      setReviews(response.data.reviews || []);
+    } catch (error) {
+      console.error('Error:', error);
+    }
+  };
 
-      <button onClick={() => navigate(-1)}>⬅ Back</button>
+  const handleBookAppointment = async () => {
+    if (!token) {
+      alert('Please login to book an appointment');
+      navigate('/login');
+      return;
+    }
 
-      <div className="profile-container">
+    if (!bookingData.problem || !bookingData.date || !bookingData.time) {
+      alert('Please fill all fields');
+      return;
+    }
 
-        <div className="profile-left">
-          <img src={doctor.image} alt={doctor.name} />
-        </div>
+    setBooking(true);
+    try {
+      const response = await appointmentAPI.book({
+        doctorId: doctor._id,
+        problem: bookingData.problem,
+        date: bookingData.date,
+        time: bookingData.time
+      });
 
-        <div className="profile-right">
-          <h2>{doctor.name}</h2>
-          <p className="profile-speciality">{doctor.specialty}</p>
-          <p>{doctor.experience}</p>
-          <p className="profile-fee">Consultation Fee: ₹{doctor.fee}</p>
+      const appointment = response.data.appointment;
 
-          <h3>About</h3>
-          <p>{doctor.about}</p>
-        </div>
+      // Initiate payment
+      const orderResponse = await paymentAPI.createOrder(appointment._id, appointment.amount);
+      const orderData = orderResponse.data;
 
+      displayRazorpay(
+        {
+          ...orderData,
+          prefill: {
+            name: user.name,
+            email: user.email,
+            contact: user.phone || ''
+          }
+        },
+        async (paymentResponse) => {
+          try {
+            await paymentAPI.verifyPayment({
+              razorpay_order_id: paymentResponse.razorpay_order_id,
+              razorpay_payment_id: paymentResponse.razorpay_payment_id,
+              razorpay_signature: paymentResponse.razorpay_signature,
+              appointmentId: appointment._id
+            });
+            alert('Appointment booked and payment successful!');
+            navigate('/myprofile');
+          } catch (error) {
+            alert('Payment verification failed. Please check your appointments.');
+            navigate('/myprofile');
+          }
+        },
+        () => {
+          alert('Payment cancelled. Appointment is pending payment.');
+          navigate('/myprofile');
+        }
+      );
+    } catch (error) {
+      console.error('Booking error:', error);
+      alert(error.response?.data?.message || 'Failed to book appointment');
+    } finally {
+      setBooking(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div style={{ textAlign: 'center', padding: '100px 20px' }}>
+        <p>Loading...</p>
       </div>
+    );
+  }
 
-      {/* Booking */}
-      <div className="booking-box">
-        <h3>Book Appointment</h3>
-
-        <input
-          type="text"
-          placeholder="Patient Name"
-          value={patientName}
-          onChange={(e) => setPatientName(e.target.value)}
-        />
-
-        <input
-          type="email"
-          placeholder="Your Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-
-        <input
-          type="text"
-          placeholder="Problem"
-          value={problem}
-          onChange={(e) => setProblem(e.target.value)}
-        />
-
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-        />
-
-        <h4>Select Time Slot</h4>
-
-        <div className="slot-container">
-          {doctor.slots.map((slot) => (
-            <button
-              key={slot}
-              className={`slot-btn ${selectedSlot === slot ? "active-slot" : ""}`}
-              onClick={() => setSelectedSlot(slot)}
-            >
-              {slot}
-            </button>
-          ))}
-        </div>
-
-        <button className="profile-btn" onClick={handleBooking}>
-          Confirm Appointment
+  if (!doctor) {
+    return (
+      <div style={{ textAlign: 'center', padding: '100px 20px' }}>
+        <p>Doctor not found</p>
+        <button className="card-btn" onClick={() => navigate('/alldoctors')}>
+          Back to Doctors
         </button>
+      </div>
+    );
+  }
 
+  return (
+    <div className="main-container" style={{ paddingBottom: '50px' }}>
+      <div style={{ display: 'flex', gap: '40px', flexWrap: 'wrap', marginBottom: '40px' }}>
+        {/* Doctor Image */}
+        <div>
+          <img
+            src={doctor.image || 'https://via.placeholder.com/300x400?text=Doctor'}
+            alt={doctor.name}
+            style={{
+              width: '300px',
+              height: '400px',
+              objectFit: 'cover',
+              borderRadius: '20px',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.1)'
+            }}
+          />
+        </div>
+
+        {/* Doctor Info */}
+        <div style={{ flex: 1 }}>
+          <h1 style={{ marginBottom: '10px' }}>{doctor.name}</h1>
+          <p style={{ color: '#666', fontSize: '16px', marginBottom: '10px' }}>
+            {doctor.specialty} • {doctor.experience}
+          </p>
+
+          {doctor.qualifications && (
+            <p style={{ color: '#666', marginBottom: '10px' }}>
+              <strong>Qualifications:</strong> {doctor.qualifications}
+            </p>
+          )}
+
+          {/* Rating */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <span style={{ fontSize: '24px', color: '#ff9800' }}>★</span>
+              <span style={{ fontSize: '20px', fontWeight: '600' }}>{doctor.rating.toFixed(1)}</span>
+            </div>
+            <span style={{ color: '#666' }}>({doctor.totalReviews} reviews)</span>
+          </div>
+
+          <p style={{ color: '#4caf50', fontWeight: '600', fontSize: '18px', marginBottom: '15px' }}>
+            {doctor.isActive ? '✓ Available' : 'Not Available'}
+          </p>
+
+          <p style={{ fontSize: '20px', fontWeight: '600', marginBottom: '20px' }}>
+            Consultation Fee: ₹{doctor.fee}
+          </p>
+
+          {doctor.location && (
+            <p style={{ color: '#666', marginBottom: '10px' }}>
+              <strong>Location:</strong> {doctor.location.city}, {doctor.location.state}
+            </p>
+          )}
+
+          <div style={{ background: '#f5f5f5', padding: '20px', borderRadius: '10px', marginBottom: '20px' }}>
+            <h3 style={{ marginBottom: '10px' }}>About</h3>
+            <p style={{ lineHeight: '1.6', color: '#666' }}>{doctor.about}</p>
+          </div>
+
+          {doctor.isActive && (
+            <button
+              className="card-btn"
+              onClick={() => setShowBooking(!showBooking)}
+              style={{ width: '250px', padding: '15px' }}
+            >
+              {showBooking ? 'Cancel' : 'Book Appointment'}
+            </button>
+          )}
+        </div>
       </div>
 
+      {/* Booking Form */}
+      {showBooking && (
+        <div style={{
+          background: 'white',
+          padding: '30px',
+          borderRadius: '15px',
+          boxShadow: '0 10px 25px rgba(0,0,0,0.08)',
+          marginBottom: '40px'
+        }}>
+          <h3 style={{ marginBottom: '20px' }}>Book Your Appointment</h3>
+
+          <input
+            type="text"
+            placeholder="Describe your problem"
+            value={bookingData.problem}
+            onChange={(e) => setBookingData({ ...bookingData, problem: e.target.value })}
+            style={{
+              width: '100%',
+              padding: '12px',
+              marginBottom: '15px',
+              border: '1px solid #ddd',
+              borderRadius: '8px'
+            }}
+          />
+
+          <input
+            type="date"
+            value={bookingData.date}
+            onChange={(e) => setBookingData({ ...bookingData, date: e.target.value })}
+            min={new Date().toISOString().split('T')[0]}
+            style={{
+              width: '100%',
+              padding: '12px',
+              marginBottom: '15px',
+              border: '1px solid #ddd',
+              borderRadius: '8px'
+            }}
+          />
+
+          <input
+            type="time"
+            value={bookingData.time}
+            onChange={(e) => setBookingData({ ...bookingData, time: e.target.value })}
+            style={{
+              width: '100%',
+              padding: '12px',
+              marginBottom: '20px',
+              border: '1px solid #ddd',
+              borderRadius: '8px'
+            }}
+          />
+
+          <p style={{ marginBottom: '15px', color: '#666' }}>
+            Total Amount: <strong style={{ fontSize: '18px', color: '#4f6df5' }}>₹{doctor.fee}</strong>
+          </p>
+
+          <button
+            className="card-btn"
+            onClick={handleBookAppointment}
+            disabled={booking}
+            style={{ width: '250px' }}
+          >
+            {booking ? 'Booking...' : 'Confirm & Pay'}
+          </button>
+        </div>
+      )}
+
+      {/* Reviews Section */}
+      <div style={{ marginTop: '40px' }}>
+        <h2 style={{ marginBottom: '20px' }}>Patient Reviews ({reviews.length})</h2>
+
+        {reviews.length === 0 ? (
+          <p style={{ color: '#666', textAlign: 'center', padding: '40px 20px' }}>
+            No reviews yet. Be the first to review!
+          </p>
+        ) : (
+          <div style={{ display: 'grid', gap: '20px' }}>
+            {reviews.map((review) => (
+              <div
+                key={review._id}
+                style={{
+                  background: 'white',
+                  padding: '20px',
+                  borderRadius: '10px',
+                  boxShadow: '0 5px 15px rgba(0,0,0,0.05)'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <strong>{review.patientName}</strong>
+                  <div style={{ display: 'flex', gap: '2px' }}>
+                    {[...Array(5)].map((_, i) => (
+                      <span key={i} style={{ color: i < review.rating ? '#ff9800' : '#ddd' }}>
+                        ★
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                {review.comment && (
+                  <p style={{ color: '#666', lineHeight: '1.5' }}>{review.comment}</p>
+                )}
+                <p style={{ color: '#999', fontSize: '12px', marginTop: '10px' }}>
+                  {new Date(review.createdAt).toLocaleDateString()}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -19,6 +19,9 @@ import AdminAppointment from "./pages/AdminAppointment";
 import AddDoctor from './pages/AddDoctor';
 import AdminDoctors from "./pages/AdminDoctors";
 import EditDoctor from './pages/EditDoctor';
+import Prescriptions from './pages/Prescriptions';
+import PrescriptionDetail from './pages/PrescriptionDetail';
+import Reminders from './pages/Reminders';
 
 function App() {
   return (
@@ -41,6 +44,11 @@ function App() {
         <Route path='/admin/add-doctor' element={<AddDoctor />}/>
         <Route path="/admin/doctors" element={<AdminDoctors />} />
         <Route path="/admin/edit-doctor/:id"element={<EditDoctor />} />
+        
+        {/* New Routes */}
+        <Route path="/prescriptions" element={<Prescriptions />} />
+        <Route path="/prescription/:id" element={<PrescriptionDetail />} />
+        <Route path="/reminders" element={<Reminders />} />
       </Routes>
 
       <Footer />

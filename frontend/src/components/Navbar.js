@@ -14,7 +14,7 @@ function Navbar() {
 
   // Check if user logged in
   const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user"));
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -50,6 +50,21 @@ function Navbar() {
             ABOUT
           </NavLink>
         </li>
+
+        {token && (
+          <>
+            <li>
+              <NavLink to="/prescriptions" className="nav-item">
+                PRESCRIPTIONS
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to="/reminders" className="nav-item">
+                REMINDERS
+              </NavLink>
+            </li>
+          </>
+        )}
       </ul>
 
       {/* Right Side */}
